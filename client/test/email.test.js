@@ -1,0 +1,5 @@
+import test from'node:test';import assert from'node:assert/strict';import{buildGmailComposeUrl,buildMailtoUrl,gmailComposePlan,isValidOptionalEmail}from'../src/email.js';
+test('Gmail compose encodes every value',()=>{const url=buildGmailComposeUrl({to:'a+b@example.com',subject:'A & B',body:'Hello\nworld?'});assert.match(url,/a%2Bb%40example.com/);assert.match(url,/A%20%26%20B/);assert.match(url,/Hello%0Aworld%3F/)});
+test('long Gmail body is shortened and requests clipboard copy',()=>{const plan=gmailComposePlan({to:'a@example.com',subject:'Test',body:'x'.repeat(5000)});assert.equal(plan.copyBody,true);assert.ok(plan.url.length<=1800)});
+test('mailto and optional email validation are safe',()=>{assert.match(buildMailtoUrl({to:'a@example.com',subject:'Hi',body:'One & two'}),/^mailto:/);assert.equal(isValidOptionalEmail(''),true);assert.equal(isValidOptionalEmail('bad'),false)});
+test('Gmail and mailto output strip citation markers',()=>{for(const url of [buildGmailComposeUrl({subject:'Intro [0]',body:'Claim [1][2].'}),buildMailtoUrl({subject:'Intro [0]',body:'Claim [1][2].'})]){assert.doesNotMatch(decodeURIComponent(url),/\[\d+\]/)}});

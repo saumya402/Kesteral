@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+server/exports
+.data
+coverage
+*.log
+.DS_Store

@@ -1,0 +1,11 @@
+import {AUTOMATION_CHECKS,TECH_SIGNATURES,MATURITY_FORMULA} from './automationScanConfig.js';
+import {crawlAutomationWebsite} from './providers/crawler.js';
+
+export function shortSnippet(value,max=140){const clean=String(value||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();return clean.length<=max?clean:`${clean.slice(0,max-1).trimEnd()}…`}
+export function analyzeAutomationPages(pages){
+ const checks=AUTOMATION_CHECKS.map(check=>{let match=null,page=null;for(const candidate of pages){if(check.id==='https'?candidate.url.startsWith('https:'):check.signal?.test(candidate.html||'')){match=check.id==='https'?'HTTPS enabled':(candidate.html||'').match(check.signal)?.[0];page=candidate;break}check.signal?.lastIndex&&(check.signal.lastIndex=0)}return{...check,signal:undefined,status:match?'found':pages.length?'not_found_on_checked_pages':'not_checked',evidence:match?{url:page.url,shortSnippet:shortSnippet(match)}:null,confidence:match?'high':pages.length>=3?'medium':'low'}});
+ const techStack=TECH_SIGNATURES.flatMap(t=>{const page=pages.find(p=>t.signal.test(p.html||''));t.signal.lastIndex=0;return page?[{name:t.name,category:t.category,evidenceUrl:page.url,label:'Detected from page code'}]:[]});
+ const areas=[...new Set(checks.map(c=>c.area))].map(area=>{const relevant=checks.filter(c=>c.area===area&&c.status!=='not_checked'),total=relevant.reduce((n,c)=>n+c.weight,0),found=relevant.filter(c=>c.status==='found').reduce((n,c)=>n+c.weight,0);return{area,score:total?Math.round(found/total*100):null}}),overall=pages.length<3?null:Math.round(areas.filter(a=>a.score!==null).reduce((n,a)=>n+a.score,0)/areas.filter(a=>a.score!==null).length),band=overall===null?'Not enough pages':overall<40?'Basic':overall<70?'Developing':'Advanced';
+ return{scannedAt:new Date(),pagesChecked:pages.map(p=>({title:p.title,url:p.url})),checks:checks.map(({weight,opportunity,...c})=>({...c,weight,suggestion:c.status==='not_found_on_checked_pages'?opportunity:null,question:c.status==='not_found_on_checked_pages'?`Do you currently handle ${c.label.toLowerCase()} through a private or offline process?`:null})),techStack,maturity:{overall,band,areas,formula:MATURITY_FORMULA,minPages:3}};
+}
+export async function scanWebsiteAutomation(url,options={}){return analyzeAutomationPages(await crawlAutomationWebsite(url,options))}
